@@ -115,8 +115,9 @@ jobs:
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" | tee archive.log | grep -E "error:|ARCHIVE|\*\*" || true
           if [ ! -d build/Shiftora.xcarchive ]; then
-            grep -E "error:|Error Domain|No profiles|No Accounts|not registered|requires a provisioning|Provisioning|signing" archive.log | sort -u | head -10 | while IFS= read -r l; do echo "::error::${l:0:900}"; done
-            echo "::warning::$(tail -30 archive.log | cut -c1-200 | sed ':a;N;$!ba;s/\n/%0A/g')"
+            set +o pipefail
+            echo "::warning::$(tail -30 archive.log | cut -c1-300 | sed ':a;N;$!ba;s/\n/%0A/g')"
+            { grep -iE "error|fail|profile|certificate|signing|account" archive.log || true; } | sort -u | head -9 | while IFS= read -r l; do echo "::error::${l:0:900}"; done
             exit 1
           fi
 
