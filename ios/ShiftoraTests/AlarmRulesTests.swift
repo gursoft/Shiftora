@@ -32,6 +32,13 @@ final class AlarmRulesTests: XCTestCase {
         XCTAssertNotEqual(occurrence, AlarmRules.occurrence(day: d.plusDays(1), shiftId: "day", minutes: 360, offset: 0))
     }
 
+    func testFallBackUsesEarlierInstant() {
+        // java.time: 2026-10-25 02:30 Europe/Berlin -> 2026-10-25T00:30:00Z
+        let berlin = TimeZone(identifier: "Europe/Berlin")!
+        XCTAssertEqual(AlarmRules.trigger(day: Day(year: 2026, month: 10, day: 25), minutes: 150, offset: 0, enabled: true, zone: berlin, now: Date(timeIntervalSince1970: 0)),
+                       Date(timeIntervalSince1970: 1_792_888_200))
+    }
+
     func testCalendarHelpers() {
         XCTAssertEqual(Day(year: 2026, month: 3, day: 1).plusDays(-1).key, "2026-02-28")
         XCTAssertEqual(YearMonth(year: 2026, month: 12).plusMonths(1), YearMonth(year: 2027, month: 1))

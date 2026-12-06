@@ -81,15 +81,26 @@ enum AlarmRules {
     static func trigger(day: Day, minutes: Int, offset: Int, enabled: Bool, zone: TimeZone, now: Date) -> Date? {
         guard enabled else { return nil }
         guard (0...1439).contains(minutes), (-1...0).contains(offset) else { return nil }
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = zone
         let target = day.plusDays(offset)
-        let midnight = target.start(in: cal)
-        // Same as java.time: a wall time inside a DST gap moves forward by the gap length.
-        guard let at = cal.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: midnight,
-                                matchingPolicy: .nextTimePreservingSmallerComponents,
-                                repeatedTimePolicy: .first, direction: .forward) else { return nil }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        guard let wallDate = utc.date(from: DateComponents(year: target.year, month: target.month, day: target.day,
+                                                           hour: minutes / 60, minute: minutes % 60)) else { return nil }
+        let at = Self.resolve(wall: wallDate.timeIntervalSince1970, zone: zone)
         return at > now ? at : nil
+    }
+
+    /// Local wall time (seconds, as if UTC) to an instant, with java.time.LocalDateTime.atZone semantics:
+    /// a time repeated by a DST fall-back uses the earlier instant, a time inside a DST gap moves
+    /// forward by the length of the gap.
+    static func resolve(wall: TimeInterval, zone: TimeZone) -> Date {
+        let before = TimeInterval(zone.secondsFromGMT(for: Date(timeIntervalSince1970: wall - 86_400)))
+        let after = TimeInterval(zone.secondsFromGMT(for: Date(timeIntervalSince1970: wall + 86_400)))
+        let valid = [before, after].filter { o in
+            TimeInterval(zone.secondsFromGMT(for: Date(timeIntervalSince1970: wall - o))) == o
+        }
+        if valid.isEmpty { return Date(timeIntervalSince1970: wall - before) }
+        return Date(timeIntervalSince1970: valid.map { wall - $0 }.min()!)
     }
 
     static func occurrence(day: Day, shiftId: String, minutes: Int, offset: Int) -> String {
