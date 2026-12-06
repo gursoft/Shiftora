@@ -143,18 +143,22 @@ jobs:
       - name: Upload to App Store Connect (TestFlight)
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
+          set -o pipefail
           xcrun altool --upload-app --type ios \
             --file build/ipa/Shiftora.ipa \
-            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee upload.log
 
-      - name: Show archive log
+      - name: Show archive or upload log
         if: failure()
         working-directory: ${{ env.PROJECT_DIR }}
         shell: python3 {0}
         run: |
           import os
-          lines = open("archive.log", errors="replace").read().splitlines() if os.path.exists("archive.log") else ["archive.log missing"]
-          keep = [l for l in lines if any(k in l.lower() for k in ("error", "fail", "profile", "certificate", "signing", "account", "invalid"))] or lines[-10:]
+          name = "upload.log" if os.path.exists("upload.log") else "archive.log"
+          lines = open(name, errors="replace").read().splitlines() if os.path.exists(name) else [name + " missing"]
+          keep = [l for l in lines if "error:" in l.lower() or "error " in l.lower() or "failed" in l.lower()] or lines[-10:]
+          if name == "upload.log":
+              keep = (keep + lines[-5:])
           for l in keep[:10]:
               print("::error::" + l[:900].replace("%", "%25"), flush=True)
 
