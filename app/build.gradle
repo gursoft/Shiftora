@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' }
+android {
+ namespace 'com.gursoft.shiftora'
+ compileSdk 35
+ defaultConfig {
+  applicationId 'com.gursoft.shiftora'; minSdk 26; targetSdk 35
+  // CI passes the build number; local builds keep 1.
+  versionCode((System.getenv('SHIFTORA_VERSION_CODE') ?: '1').toInteger()); versionName '1.0.0'
+ }
+ signingConfigs {
+  debug { storeFile rootProject.file('debug.keystore'); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' }
+  // Store release key: provided only through environment variables (GitHub secrets), never committed.
+  release {
+   def ks = System.getenv('SHIFTORA_KEYSTORE')
+   if (ks) { storeFile file(ks); storePassword System.getenv('SHIFTORA_KEYSTORE_PASSWORD'); keyAlias System.getenv('SHIFTORA_KEY_ALIAS'); keyPassword System.getenv('SHIFTORA_KEY_PASSWORD') }
+  }
+ }
+ buildTypes {
+  release { signingConfig System.getenv('SHIFTORA_KEYSTORE') ? signingConfigs.release : signingConfigs.debug }
+ }
+ compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
