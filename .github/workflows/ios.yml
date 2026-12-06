@@ -50,7 +50,12 @@ jobs:
             -project Shiftora.xcodeproj -scheme Shiftora \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             CODE_SIGNING_ALLOWED=NO | tee build.log | grep -E "error:|warning: .*deprecated|Test Suite|Executed|BUILD|\*\*" || true
-          grep -q "TEST SUCCEEDED" build.log
+          if ! grep -q "TEST SUCCEEDED" build.log; then
+            # Surface the failure reasons as annotations (readable on the run page without downloading logs).
+            grep -E "error:|failed|XCTAssert|Testing failed|xcodebuild: error" build.log | sort -u | head -10 | while IFS= read -r l; do echo "::error::${l:0:900}"; done
+            echo "::warning::$(tail -40 build.log | cut -c1-200 | sed ':a;N;$!ba;s/\n/%0A/g')"
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@v4
         if: failure()
