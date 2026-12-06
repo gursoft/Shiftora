@@ -147,6 +147,17 @@ jobs:
             --file build/ipa/Shiftora.ipa \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
 
+      - name: Show archive log
+        if: failure()
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: python3 {0}
+        run: |
+          import os
+          lines = open("archive.log", errors="replace").read().splitlines() if os.path.exists("archive.log") else ["archive.log missing"]
+          keep = [l for l in lines if any(k in l.lower() for k in ("error", "fail", "profile", "certificate", "signing", "account", "invalid"))] or lines[-10:]
+          for l in keep[:10]:
+              print("::error::" + l[:900].replace("%", "%25"), flush=True)
+
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
